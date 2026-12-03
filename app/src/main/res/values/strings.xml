@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Ping Pong</string>
+    <string name="subtitle_arcade">ARCADE TABLE TENNIS</string>
+    <string name="mode_label">GAME MODE</string>
+    <string name="mode_vs_ai">1P vs AI</string>
+    <string name="mode_2p">2P Local</string>
+    <string name="mode_multi">Multiplayer</string>
+    <string name="difficulty_label">AI DIFFICULTY</string>
+    <string name="diff_easy">Easy</string>
+    <string name="diff_medium">Medium</string>
+    <string name="diff_hard">Hard</string>
+    <string name="points_label">PLAY TO</string>
+    <string name="btn_play">PLAY MATCH</string>
+    <string name="btn_open_lobby">OPEN DUEL LOBBY</string>
+    <string name="btn_resume">RESUME</string>
+    <string name="btn_restart">RESTART</string>
+    <string name="btn_rematch">REMATCH</string>
+    <string name="btn_menu">MAIN MENU</string>
+    <string name="paused_title">PAUSED</string>
+    <string name="controls_hint_1p">Drag anywhere on the bottom half to move your paddle</string>
+    <string name="controls_hint_2p">Top player drags top half  •  Bottom player drags bottom half</string>
+    <string name="controls_hint_multi">Find players online via Public Relay using Unique IDs, or duel over local Wi-Fi</string>
+    <string name="cd_pause">Pause game</string>
+    <string name="cd_sound">Toggle sound</string>
+    <string name="lobby_title">DUEL LOBBY</string>
+    <string name="tab_online">ONLINE</string>
+    <string name="tab_host_lan">HOST LAN</string>
+    <string name="tab_join_lan">JOIN LAN</string>
+    <string name="lan_name_label">YOUR NAME</string>
+    <string name="lan_start_server">START SERVER</string>
+    <string name="lan_stop_server">STOP SERVER</string>
+    <string name="lan_accept">ACCEPT DUEL</string>
+    <string name="lan_decline">DECLINE</string>
+    <string name="lan_send_duel">SEND DUEL</string>
+    <string name="lan_cancel">CANCEL</string>
+    <string name="lan_back">BACK</string>
+    <string name="btn_copy">COPY</string>
+</resources>
