@@ -84,6 +84,8 @@ public class PingPongView extends View implements Choreographer.FrameCallback {
     private float pendingServeAngleDeg = 14f;
     private boolean waitingForOpponentReturn = false;
     private boolean waitingForHostServe = false;
+    private float waitingOpponentTimer = 0f;
+    private float waitingServeTimer = 0f;
     private volatile float remoteTopNormX = 0.5f;
     private volatile LanMultiplayerManager.StateSnapshot pendingClientSnapshot = null;
     private final LanMultiplayerManager.StateSnapshot hostOutSnapshot = new LanMultiplayerManager.StateSnapshot();
@@ -251,10 +253,20 @@ public class PingPongView extends View implements Choreographer.FrameCallback {
         this.splitAuthorityIsHost = isHost;
     }
 
+    public void onRemoteReadyReceived() {
+        if (!splitAuthorityOnline || !splitAuthorityIsHost) return;
+        // Re-send active serve once Client has subscribed to the room topic
+        if (state == GameConfig.GameState.SERVING && lanSyncCallback != null) {
+            lanSyncCallback.onOnlineServeStarted(pendingServeAngleDeg, serveToBottom);
+        }
+    }
+
     public void onRemoteServeReceived(float angleDeg, boolean serveTowardsMe) {
         if (!splitAuthorityOnline) return;
         waitingForHostServe = false;
         waitingForOpponentReturn = false;
+        waitingOpponentTimer = 0f;
+        waitingServeTimer = 0f;
         pendingServeAngleDeg = angleDeg;
         serveToBottom = serveTowardsMe;
         ballVisualErrX = 0f;
@@ -271,6 +283,8 @@ public class PingPongView extends View implements Choreographer.FrameCallback {
 
         waitingForOpponentReturn = false;
         waitingForHostServe = false;
+        waitingOpponentTimer = 0f;
+        waitingServeTimer = 0f;
         state = GameConfig.GameState.PLAYING;
 
         // Align opponent top paddle visually with their hit position
@@ -617,12 +631,26 @@ public class PingPongView extends View implements Choreographer.FrameCallback {
             return;
         }
 
-        // Far (opponent) top paddle: wait briefly for opponent's authoritative HIT or MISS
+        // Far (opponent) top paddle: predict bounce immediately if opponent's paddle is there,
+        // otherwise wait briefly at the far goal line for their HIT or MISS (never freeze!)
         float topBottom = topPaddleY + paddleH * 0.5f;
         if (ballVy < 0f && ballY - ballRadius <= topBottom) {
-            ballY = topBottom + ballRadius;
-            waitingForOpponentReturn = true;
-            return;
+            if (Math.abs(ballX - topPaddleX) <= paddleW * 0.62f) {
+                // Visual prediction while waiting for opponent's exact HIT packet
+                ballY = topBottom + ballRadius + 0.5f;
+                float hitOffset = Math.max(-1f, Math.min(1f, (ballX - topPaddleX) / (paddleW * 0.5f)));
+                ballSpeed = Math.min(maxBallSpeed, Math.max(baseBallSpeed, ballSpeed) * 1.055f + 8f * density);
+                double bounceAngle = hitOffset * Math.toRadians(58.0);
+                ballVx = (float) (Math.sin(bounceAngle) * ballSpeed);
+                ballVy = (float) (Math.cos(bounceAngle) * ballSpeed);
+                topHitPulse = 1f;
+                return;
+            } else if (ballY - ballRadius <= courtTop) {
+                ballY = courtTop + ballRadius;
+                waitingForOpponentReturn = true;
+                waitingOpponentTimer = 0f;
+                return;
+            }
         }
 
         // My own bottom goal line: I missed -> opponent scores
@@ -708,7 +736,7 @@ public class PingPongView extends View implements Choreographer.FrameCallback {
         if (splitAuthorityOnline && state != GameConfig.GameState.MENU) {
             updatePlayerPaddle(true, dt);
             float myNormX = (bottomPaddleX - courtLeft) / courtW;
-            if (lanSyncCallback != null && Math.abs(myNormX - lastSentLocalNormX) > 0.0025f) {
+            if (lanSyncCallback != null && Math.abs(myNormX - lastSentLocalNormX) > 0.002f) {
                 lastSentLocalNormX = myNormX;
                 lanSyncCallback.onLocalPaddleMoved(myNormX);
             }
@@ -717,28 +745,44 @@ public class PingPongView extends View implements Choreographer.FrameCallback {
             updatePlayerPaddle(false, dt);
 
             if (state == GameConfig.GameState.SERVING) {
-                if (!waitingForHostServe) {
-                    serveTimer -= dt;
-                    if (serveTimer <= 0f) {
-                        serveTimer = 0f;
-                        launchBallWithAngle(pendingServeAngleDeg, serveToBottom);
-                        state = GameConfig.GameState.PLAYING;
+                if (waitingForHostServe) {
+                    waitingServeTimer += dt;
+                    if (waitingServeTimer < 1.2f) {
+                        return;
                     }
+                    // Safety fallback: never freeze on serve if Host's first SERVE was delayed
+                    waitingForHostServe = false;
+                    waitingServeTimer = 0f;
+                }
+                serveTimer -= dt;
+                if (serveTimer <= 0f) {
+                    serveTimer = 0f;
+                    launchBallWithAngle(pendingServeAngleDeg, serveToBottom);
+                    state = GameConfig.GameState.PLAYING;
                 }
                 return;
             }
 
-            if (!waitingForOpponentReturn) {
-                int subSteps = 4;
-                float subDt = dt / subSteps;
-                for (int s = 0; s < subSteps; s++) {
-                    stepOnlineSplitBall(subDt);
-                    if (state != GameConfig.GameState.PLAYING || waitingForOpponentReturn) {
-                        break;
-                    }
+            if (waitingForOpponentReturn) {
+                waitingOpponentTimer += dt;
+                // Safety fallback: never freeze forever if a packet is delayed
+                if (waitingOpponentTimer > 1.4f) {
+                    waitingForOpponentReturn = false;
+                    waitingOpponentTimer = 0f;
+                    ballVy = Math.abs(ballVy);
                 }
-                pushTrail(ballX + ballVisualErrX, ballY + ballVisualErrY);
+                return;
             }
+
+            int subSteps = 4;
+            float subDt = dt / subSteps;
+            for (int s = 0; s < subSteps; s++) {
+                stepOnlineSplitBall(subDt);
+                if (state != GameConfig.GameState.PLAYING || waitingForOpponentReturn) {
+                    break;
+                }
+            }
+            pushTrail(ballX + ballVisualErrX, ballY + ballVisualErrY);
             return;
         }
 

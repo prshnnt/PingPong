@@ -907,6 +907,11 @@ public class MainActivity extends Activity
         }
 
         @Override
+        public void onRemoteReady() {
+            gameView.onRemoteReadyReceived();
+        }
+
+        @Override
         public void onRemoteServe(float angleDeg, boolean serveTowardsMe) {
             gameView.onRemoteServeReceived(angleDeg, serveTowardsMe);
         }
