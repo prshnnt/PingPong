@@ -37,7 +37,8 @@ public final class RelayMultiplayerManager {
     private static final String[] PUBLIC_RELAYS = new String[]{
             "broker.emqx.io",
             "broker.hivemq.com",
-            "test.mosquitto.org"
+            "test.mosquitto.org",
+            "stun1.l.google.com:19302"
     };
     private static final int MQTT_PORT = 1883;
     private static final String TOPIC_ROOT = "pp_arcade_v1";
